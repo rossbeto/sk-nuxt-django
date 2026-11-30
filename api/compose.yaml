@@ -1,0 +1,85 @@
+# Local stack (APP_ENV=local), bound to 127.0.0.1 only. `make up` / `make down`.
+# APP_PORT / DB_PORT_HOST / REDIS_PORT_HOST set to an empty value give ephemeral host ports (used by `make smoke`).
+name: sk-nuxt-django-api
+
+x-hardening: &hardening
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+
+x-app: &app
+  image: ${IMAGE:-sk-nuxt-django-api:local}
+  environment:
+    APP_ENV: local
+    LOG_FORMAT: json
+    DB_HOST: db
+    DB_PORT: "5432"
+    ALLOWED_HOSTS: 127.0.0.1,localhost
+    REDIS_HOST: redis
+    REDIS_PORT: "6379"
+  mem_limit: 384m
+  <<: *hardening
+
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: sk_nuxt_django_api
+      POSTGRES_USER: sk_nuxt_django_api
+      # Local only, bound to 127.0.0.1: no password to keep out of the repository.
+      POSTGRES_HOST_AUTH_METHOD: trust
+    ports: ["127.0.0.1:${DB_PORT_HOST-14742}:5432"]
+    volumes: [db-data:/var/lib/postgresql]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sk_nuxt_django_api -d sk_nuxt_django_api"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    mem_limit: 256m
+
+  redis:
+    image: redis:8
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports: ["127.0.0.1:${REDIS_PORT_HOST-14789}:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    mem_limit: 128m
+
+  migrate:
+    <<: *app
+    command: ["python", "-m", "sk_nuxt_django_api.manage", "migrate", "--noinput"]
+    depends_on:
+      db: {condition: service_healthy}
+    restart: "no"
+
+  web:
+    <<: *app
+    build:
+      context: .
+      args: {VERSION: "${VERSION:-dev}"}
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      redis: {condition: service_healthy}
+    ports: ["127.0.0.1:${APP_PORT-14710}:8000"]
+
+  worker:
+    <<: *app
+    command: ["celery", "-A", "sk_nuxt_django_api.celery:app", "worker", "--loglevel", "INFO", "--concurrency", "2", "--without-gossip", "--without-mingle"]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      redis: {condition: service_healthy}
+    healthcheck: {disable: true}
+
+  beat:
+    <<: *app
+    command: ["celery", "-A", "sk_nuxt_django_api.celery:app", "beat", "--loglevel", "INFO", "--schedule", "/tmp/celerybeat-schedule"]
+    depends_on:
+      redis: {condition: service_healthy}
+    healthcheck: {disable: true}
+
+volumes:
+  db-data:

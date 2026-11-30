@@ -1,0 +1,7 @@
+site_name: "sk-nuxt-django API"
+site_description: "sk-nuxt-django API: generated from the skeletons catalog"
+theme:
+  name: material
+nav:
+  - Home: index.md
+markdown_extensions: [admonition, tables, toc]

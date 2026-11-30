@@ -1,0 +1,12 @@
+# Changes here will be overwritten by Copier; never edit this file by hand (use `sk update`).
+_commit: 9c4d2d9
+_src_path: /home/administrator/Documents/code/prj_skeleton
+author: the sk-nuxt-django authors
+description: 'sk-nuxt-django: generated from the skeletons catalog'
+licence: MIT
+package_name: sk_nuxt_django
+port_base: 14700
+project_name: sk-nuxt-django
+project_slug: sk-nuxt-django
+template: nuxt-django
+

@@ -1,0 +1,20 @@
+# The whole stack on 127.0.0.1: the API's own compose file (web, worker, Postgres, Redis, migrations) + Nuxt.
+name: sk-nuxt-django
+
+include:
+  - api/compose.yaml
+
+services:
+  nuxt:
+    build: {context: web}
+    image: ${WEB_IMAGE:-sk-nuxt-django-web:local}
+    environment:
+      NUXT_API_ORIGIN: http://web:8000
+    depends_on:
+      web: {condition: service_healthy}
+    ports: ["127.0.0.1:${WEB_PORT-14700}:3000"]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 384m
